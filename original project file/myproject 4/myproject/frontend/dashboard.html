@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accurate Background Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js" integrity="sha512-+jCqj6UNd81qm/17PdHYkS6jb7b8/0vD4kJCjfXYh2D8+Q4kMcF7cF8k2C0X30+jQ2y5VDW0q80rU6n2cUT2kA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script>
+        // Fallback Plotly loading
+        if (typeof Plotly === 'undefined') {
+            console.warn('Primary Plotly CDN failed, trying backup...');
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/plotly.js@2.26.0/dist/plotly.min.js';
+            script.onload = function() {
+                console.log('Backup Plotly loaded successfully');
+            };
+            script.onerror = function() {
+                console.error('All Plotly CDNs failed to load');
+            };
+            document.head.appendChild(script);
+        }
+    </script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'pulse-slow': 'pulse 3s infinite',
+                    }
+                }
+            }
+        }
+        
+        // Helper function to safely render Plotly charts
+        function safePlotlyRender(container, data, layout, config) {
+            if (typeof Plotly === 'undefined') {
+                console.error('Plotly is not loaded yet, retrying in 1 second...');
+                if (container) {
+                    container.innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-spinner fa-spin mr-2"></i>Loading charts...</div>';
+                }
+                setTimeout(() => {
+                    safePlotlyRender(container, data, layout, config);
+                }, 1000);
+                return;
+            }
+            
+            try {
+                Plotly.newPlot(container, data, layout, config);
+            } catch (error) {
+                console.error('Plotly rendering error:', error);
+                if (container) {
+                    container.innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-exclamation-triangle mr-2"></i>Chart rendering failed</div>';
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white font-sans min-h-screen">
+    <!-- Sidebar -->
+    <div class="fixed w-64 h-screen bg-gray-800/95 backdrop-blur-sm p-4 transition-all duration-300 z-50 border-r border-gray-700">
+        <div class="text-center mb-6">
+            <h2 class="text-green-400 text-2xl font-bold leading-tight mb-2">An<br>Accurate<br>Background</h2>
+            <div class="w-12 h-1 bg-gradient-to-r from-green-400 to-blue-400 mx-auto rounded-full"></div>
+        </div>
+        <nav class="space-y-2">
+            <a href="#" class="flex items-center p-3 text-gray-300 hover:bg-gray-700/50 rounded-lg active:bg-gray-700 active:text-white transition-all duration-200 hover:translate-x-1" data-page="dashboard">
+                <i class="fas fa-tachometer-alt mr-3 text-green-400"></i> Dashboard
+            </a>
+            <a href="#" class="flex items-center p-3 text-gray-300 hover:bg-gray-700/50 rounded-lg transition-all duration-200 hover:translate-x-1" data-page="reports">
+                <i class="fas fa-file-alt mr-3 text-blue-400"></i> Reports
+            </a>
+            <a href="#" class="flex items-center p-3 text-gray-300 hover:bg-gray-700/50 rounded-lg transition-all duration-200 hover:translate-x-1" data-page="notifications">
+                <i class="fas fa-bell mr-3 text-yellow-400"></i> Notifications
+                <span class="ml-auto bg-red-500 text-xs px-2 py-1 rounded-full">3</span>
+            </a>
+            <a href="#" class="flex items-center p-3 text-gray-300 hover:bg-gray-700/50 rounded-lg transition-all duration-200 hover:translate-x-1" data-page="settings">
+                <i class="fas fa-cog mr-3 text-purple-400"></i> Settings
+            </a>
+        </nav>
+        
+        <!-- Status Indicator -->
+        <div class="absolute bottom-4 left-4 right-4">
+            <div class="flex items-center text-sm text-gray-400">
+                <div class="w-2 h-2 bg-green-400 rounded-full mr-2 animate-pulse"></div>
+                System Online
+            </div>
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="ml-64 p-6 min-h-screen" id="content">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-blue-400 bg-clip-text text-transparent">Dashboard</h1>
+                <p class="text-gray-400 mt-2">Welcome back! Here's your background verification overview.</p>
+            </div>
+            <div class="flex space-x-4">
+                <button class="p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg transition-all duration-200 hover:scale-105">
+                    <i class="fas fa-search text-gray-300"></i>
+                </button>
+                <button class="p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg transition-all duration-200 hover:scale-105 relative">
+                    <i class="fas fa-bell text-gray-300"></i>
+                    <span class="absolute -top-1 -right-1 bg-red-500 text-xs px-1.5 py-0.5 rounded-full">3</span>
+                </button>
+                <button class="p-3 bg-gray-700/50 hover:bg-gray-600/50 rounded-lg transition-all duration-200 hover:scale-105">
+                    <i class="fas fa-user text-gray-300"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 border border-gray-600/30">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 id="candidates-screened" class="text-3xl font-bold text-white">1,245</h3>
+                        <p class="text-gray-400 mt-2">Candidates Screened</p>
+                        <span class="text-green-400 text-sm flex items-center mt-2">
+                            <i class="fas fa-arrow-up mr-1"></i>+5% from last week
+                        </span>
+                    </div>
+                    <div class="w-12 h-12 bg-green-400/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-users text-green-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 border border-gray-600/30">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 id="cleared-vs-issues" class="text-3xl font-bold text-white">89%</h3>
+                        <p class="text-gray-400 mt-2">Cleared vs. Issues</p>
+                        <span class="text-green-400 text-sm flex items-center mt-2">
+                            <i class="fas fa-arrow-up mr-1"></i>+2% improvement
+                        </span>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-400/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-check-circle text-blue-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 border border-gray-600/30">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 id="average-turnaround" class="text-3xl font-bold text-white">2.5 Days</h3>
+                        <p class="text-gray-400 mt-2">Average Turnaround</p>
+                        <span class="text-red-400 text-sm flex items-center mt-2">
+                            <i class="fas fa-arrow-up mr-1"></i>+0.2 days
+                        </span>
+                    </div>
+                    <div class="w-12 h-12 bg-yellow-400/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-clock text-yellow-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 border border-gray-600/30">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 id="pending-clarifications" class="text-3xl font-bold text-white">12</h3>
+                        <p class="text-gray-400 mt-2">Pending Clarifications</p>
+                        <span class="text-red-400 text-sm flex items-center mt-2">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>3 new today
+                        </span>
+                    </div>
+                    <div class="w-12 h-12 bg-red-400/20 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-exclamation-circle text-red-400 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xl font-semibold text-white">Risk Assessment</h4>
+                    <i class="fas fa-shield-alt text-yellow-400 text-lg"></i>
+                </div>
+                <div class="risk-score flex items-center justify-center w-24 h-24 mx-auto relative">
+                    <div class="absolute inset-0 rounded-full bg-gradient-to-r from-yellow-400 to-green-400 opacity-20"></div>
+                    <span class="text-2xl font-bold text-white relative z-10">82</span>
+                </div>
+                <p class="text-gray-400 text-center mt-3">Overall Risk Score</p>
+                <div class="mt-3 flex justify-center">
+                    <span class="text-xs text-green-400 bg-green-400/20 px-2 py-1 rounded-full">Low Risk</span>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xl font-semibold text-white">Turnaround Trend</h4>
+                    <i class="fas fa-chart-line text-blue-400 text-lg"></i>
+                </div>
+                <div id="turnaround-trend" style="width: 100%; height: 200px;"></div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xl font-semibold text-white">Verification Status</h4>
+                    <i class="fas fa-chart-bar text-green-400 text-lg"></i>
+                </div>
+                <div id="verification-status" style="width: 100%; height: 200px;"></div>
+            </div>
+        </div>
+
+        <!-- Map and Candidates -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xl font-semibold text-white">Global Candidate Locations</h4>
+                    <i class="fas fa-globe text-blue-400 text-lg"></i>
+                </div>
+                <div id="world-map" style="width: 100%; height: 300px;"></div>
+            </div>
+            
+            <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xl font-semibold text-white">Recent Candidates</h4>
+                    <i class="fas fa-users text-green-400 text-lg"></i>
+                </div>
+                <div class="candidate-distribution max-h-80 overflow-y-auto" id="candidate-distribution">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Chat - THE HEART OF THE PROJECT -->
+        <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center">
+                    <h4 class="text-xl font-semibold text-white">🤖 AI Analytics Engine</h4>
+                    <span class="ml-3 px-2 py-1 bg-gradient-to-r from-green-400 to-blue-400 text-xs rounded-full font-medium">HEART OF PROJECT</span>
+                </div>
+                <div class="flex items-center text-sm text-green-400">
+                    <div class="w-2 h-2 bg-green-400 rounded-full mr-2 animate-pulse"></div>
+                    AI Online
+                </div>
+            </div>
+            
+            <div class="bg-gray-700/30 rounded-lg p-4 mb-4">
+                <p class="text-gray-300 flex items-center mb-2">
+                    <i class="fas fa-circle text-blue-400 mr-2 text-xs"></i> 
+                    Try: "Give me a 3 days report" or "Show me last month trends"
+                </p>
+                <p id="ai-response" class="text-gray-300 p-3 bg-gray-600/30 rounded-lg text-sm">
+                    Ask me for comprehensive reports, charts, or insights about your background verification data!
+                </p>
+            </div>
+            
+            <div class="flex space-x-3">
+                <input type="text" id="ai-input" placeholder="Ask for reports: '3 days report', 'monthly analysis', 'trend charts'..." 
+                       class="flex-1 p-3 bg-gray-700/50 rounded-lg border border-gray-600/50 focus:outline-none focus:border-green-400 transition-colors text-white placeholder-gray-400">
+                <button id="ai-send-btn" onclick="sendAiQuery()" 
+                        class="px-6 py-3 bg-gradient-to-r from-green-400 to-blue-400 hover:from-green-500 hover:to-blue-500 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 font-medium">
+                    <i class="fas fa-paper-plane mr-2"></i>Send
+                </button>
+            </div>
+            
+            <!-- Comprehensive Report Container -->
+            <div id="comprehensive-report-container" class="mt-6 hidden">
+                <div class="bg-gray-700/20 rounded-lg p-4">
+                    <h5 id="report-title" class="text-lg font-semibold text-white mb-2"></h5>
+                    <p id="report-summary" class="text-gray-300 text-sm mb-4"></p>
+                    <div id="report-charts" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                    <div id="report-insights" class="mt-4">
+                        <h6 class="text-md font-semibold text-white mb-2">Key Insights:</h6>
+                        <ul id="insights-list" class="text-gray-300 text-sm space-y-1"></ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Single Chart Container -->
+            <div id="dynamic-chart-container" class="mt-4"></div>
+        </div>
+    </div>
+
+    <script>
+        let loading = false;
+
+        // Enhanced KPI loading with animations
+        function loadKPIs() {
+            fetch('/api/kpis')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    animateNumber('candidates-screened', data.candidates_screened || 0);
+                    animateNumber('cleared-vs-issues', `${data.cleared_vs_issues || 0}%`);
+                    document.getElementById('average-turnaround').textContent = data.average_turnaround || '2.5 Days';
+                    animateNumber('pending-clarifications', data.pending_clarifications || 0);
+                })
+                .catch(err => {
+                    console.error('KPI fetch error:', err);
+                    showError('Failed to load KPIs. Please check your connection.');
+                });
+        }
+
+        // Number animation function
+        function animateNumber(elementId, targetValue) {
+            const element = document.getElementById(elementId);
+            const currentValue = parseInt(element.textContent.replace(/[^\d]/g, '')) || 0;
+            const target = parseInt(targetValue.toString().replace(/[^\d]/g, '')) || 0;
+            
+            if (currentValue === target) {
+                element.textContent = targetValue;
+                return;
+            }
+            
+            const increment = (target - currentValue) / 20;
+            let current = currentValue;
+            
+            const timer = setInterval(() => {
+                current += increment;
+                if ((increment > 0 && current >= target) || (increment < 0 && current <= target)) {
+                    current = target;
+                    clearInterval(timer);
+                }
+                element.textContent = Math.floor(current).toLocaleString();
+            }, 50);
+        }
+
+        // Enhanced chart loading with error handling
+        function loadTurnaroundTrend() {
+            fetch('/api/charts/timeframe?timeframe=last 30 days')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data || data.length === 0) {
+                        // Generate sample data if no real data
+                        const sampleData = generateSampleTrendData();
+                        renderTrendChart('turnaround-trend', sampleData);
+                        return;
+                    }
+                    
+                    // Process real data
+                    const processedData = processTrendData(data);
+                    renderTrendChart('turnaround-trend', processedData);
+                })
+                .catch(err => {
+                    console.error('Turnaround trend fetch error:', err);
+                    // Generate sample data as fallback
+                    const sampleData = generateSampleTrendData();
+                    renderTrendChart('turnaround-trend', sampleData);
+                });
+        }
+
+        function generateSampleTrendData() {
+            const dates = [];
+            const counts = [];
+            const today = new Date();
+            
+            for (let i = 29; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                dates.push(date.toISOString().split('T')[0]);
+                counts.push(Math.floor(Math.random() * 20) + 5);
+            }
+            
+            return { dates, counts };
+        }
+
+        function processTrendData(data) {
+            const dates = [];
+            const counts = [];
+            
+            data.forEach(item => {
+                if (item.date && item.count) {
+                    dates.push(item.date);
+                    counts.push(parseInt(item.count));
+                }
+            });
+            
+            return { dates, counts };
+        }
+
+        function renderTrendChart(containerId, data) {
+            const trace = {
+                x: data.dates,
+                y: data.counts,
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: { color: '#3b82f6', width: 3 },
+                marker: { color: '#3b82f6', size: 8 },
+                name: 'Orders'
+            };
+            
+            const layout = {
+                title: { text: '' },
+                xaxis: { 
+                    title: '',
+                    gridcolor: '#374151',
+                    color: '#9ca3af'
+                },
+                yaxis: { 
+                    title: '',
+                    gridcolor: '#374151',
+                    color: '#9ca3af'
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                font: { color: '#fff' },
+                showlegend: false,
+                margin: { t: 20, b: 20, l: 20, r: 20 }
+            };
+            
+            safePlotlyRender(containerId, [trace], layout, {responsive: true});
+        }
+
+        function loadVerificationStatus() {
+            fetch('/api/charts/verification_status')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data || data.length === 0) {
+                        // Generate sample data if no real data
+                        const sampleData = generateSampleStatusData();
+                        renderStatusChart('verification-status', sampleData);
+                        return;
+                    }
+                    
+                    // Process real data
+                    renderStatusChart('verification-status', data);
+                })
+                .catch(err => {
+                    console.error('Verification status fetch error:', err);
+                    // Generate sample data as fallback
+                    const sampleData = generateSampleStatusData();
+                    renderStatusChart('verification-status', sampleData);
+                });
+        }
+
+        function generateSampleStatusData() {
+            return [
+                {"order_status": "Completed", "count": 45},
+                {"order_status": "In Progress", "count": 23},
+                {"order_status": "Pending", "count": 12},
+                {"order_status": "Failed", "count": 8},
+                {"order_status": "Cancelled", "count": 3}
+            ];
+        }
+
+        function renderStatusChart(containerId, data) {
+            const labels = data.map(item => item.order_status || 'Unknown');
+            const values = data.map(item => parseInt(item.count) || 0);
+            
+            const colors = ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+            
+            const trace = {
+                x: labels,
+                y: values,
+                type: 'bar',
+                marker: { 
+                    color: colors.slice(0, labels.length),
+                    line: { color: '#fff', width: 1 }
+                },
+                name: 'Verification Status'
+            };
+            
+            const layout = {
+                title: { text: '' },
+                xaxis: { 
+                    title: '',
+                    gridcolor: '#374151',
+                    color: '#9ca3af'
+                },
+                yaxis: { 
+                    title: '',
+                    gridcolor: '#374151',
+                    color: '#9ca3af'
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                font: { color: '#fff' },
+                showlegend: false,
+                margin: { t: 20, b: 20, l: 20, r: 20 }
+            };
+            
+            safePlotlyRender(containerId, [trace], layout, {responsive: true});
+        }
+
+        function loadWorldMap() {
+            fetch('/api/map/locations')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data || data.length === 0) {
+                        // Generate sample data if no real data
+                        const sampleData = generateSampleMapData();
+                        renderWorldMap('world-map', sampleData);
+                        return;
+                    }
+                    
+                    // Process real data
+                    renderWorldMap('world-map', data);
+                })
+                .catch(err => {
+                    console.error('Map fetch error:', err);
+                    // Generate sample data as fallback
+                    const sampleData = generateSampleMapData();
+                    renderWorldMap('world-map', sampleData);
+                });
+        }
+
+        function generateSampleMapData() {
+            return [
+                {'city': 'Irvine', 'lat': 33.6846, 'lon': -117.8265},
+                {'city': 'Montreal', 'lat': 45.5017, 'lon': -73.5673},
+                {'city': 'New York', 'lat': 40.7128, 'lon': -74.0060},
+                {'city': 'Los Angeles', 'lat': 34.0522, 'lon': -118.2437},
+                {'city': 'Chicago', 'lat': 41.8781, 'lon': -87.6298},
+                {'city': 'Hyderabad', 'lat': 17.3850, 'lon': 78.4867},
+                {'city': 'San Francisco', 'lat': 37.7749, 'lon': -122.4194},
+                {'city': 'Seattle', 'lat': 47.6062, 'lon': -122.3321},
+                {'city': 'Boston', 'lat': 42.3601, 'lon': -71.0589},
+                {'city': 'Austin', 'lat': 30.2672, 'lon': -97.7431}
+            ];
+        }
+
+        function renderWorldMap(containerId, data) {
+            const trace = {
+                type: 'scattergeo',
+                lat: data.map(d => d.lat),
+                lon: data.map(d => d.lon),
+                text: data.map(d => d.city),
+                mode: 'markers',
+                marker: { 
+                    size: 12, 
+                    color: '#10b981',
+                    line: { color: '#fff', width: 2 },
+                    opacity: 0.8
+                },
+                name: 'Candidates'
+            };
+            
+            const layout = {
+                geo: { 
+                    projection: { type: 'orthographic' }, 
+                    showland: true, 
+                    landcolor: '#374151',
+                    bgcolor: 'transparent',
+                    showocean: true,
+                    oceancolor: '#1f2937'
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                font: { color: '#fff' },
+                showlegend: false,
+                margin: { t: 20, b: 20, l: 20, r: 20 }
+            };
+            
+            safePlotlyRender(containerId, [trace], layout, {responsive: true});
+        }
+
+        function loadCandidateList() {
+            fetch('/api/candidates/distribution')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    const container = document.getElementById('candidate-distribution');
+                    container.innerHTML = '';
+                    
+                    data.forEach((candidate, index) => {
+                        const colors = ['#10b981', '#f59e0b', '#ef4444'];
+                        const color = colors[index % colors.length];
+                        
+                        const div = document.createElement('div');
+                        div.className = 'flex items-center p-3 bg-gray-700/30 rounded-lg mb-2 hover:bg-gray-600/30 transition-colors';
+                        div.innerHTML = `
+                            <div class="w-3 h-3 rounded-full mr-3" style="background-color: ${color}"></div>
+                            <div class="flex-1">
+                                <div class="font-medium text-white">${candidate.name}</div>
+                                <div class="text-sm text-gray-400">${candidate.city || 'Unknown'}</div>
+                            </div>
+                            <i class="fas fa-chevron-right text-gray-400"></i>
+                        `;
+                        container.appendChild(div);
+                    });
+                })
+                .catch(err => {
+                    console.error('Candidate distribution fetch error:', err);
+                    document.getElementById('candidate-distribution').innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-exclamation-triangle mr-2"></i>Unable to load candidates</div>';
+                });
+        }
+
+        // Enhanced AI Chat functionality - THE HEART OF THE PROJECT
+        function sendAiQuery() {
+            if (loading) return;
+            
+            const input = document.getElementById('ai-input').value.trim();
+            if (!input) {
+                showError('Please enter a question.');
+                return;
+            }
+
+            loading = true;
+            const btn = document.getElementById('ai-send-btn');
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>AI Processing...';
+
+            fetch('/api/query', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: input })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                const responseElement = document.getElementById('ai-response');
+                const chartContainer = document.getElementById('dynamic-chart-container');
+                const reportContainer = document.getElementById('comprehensive-report-container');
+                
+                // Clear previous content
+                chartContainer.innerHTML = '';
+                reportContainer.classList.add('hidden');
+
+                if (data.error) {
+                    responseElement.textContent = `❌ Error: ${data.error}`;
+                    responseElement.className = 'text-red-400 p-3 bg-red-400/10 rounded-lg text-sm';
+                    console.error('AI error:', data.error);
+                } else if (data.type === 'comprehensive_report') {
+                    // Handle comprehensive reports - THE MAIN FEATURE
+                    responseElement.textContent = `📊 ${data.title || 'Comprehensive Report Generated'}`;
+                    responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    renderComprehensiveReport(data);
+                } else if (data.type === 'chart') {
+                    responseElement.textContent = `📊 ${data.title || data.timeframe}: Chart Generated`;
+                    responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    renderDynamicChart(data.chart_type, data.data, data.columns || []);
+                } else if (data.type === 'text') {
+                    responseElement.textContent = data.response;
+                    responseElement.className = 'text-gray-300 p-3 bg-gray-600/30 rounded-lg text-sm';
+                } else if (data.data && data.data.length > 0) {
+                    responseElement.textContent = `📋 Results: ${JSON.stringify(data.data.slice(0, 5))}`;
+                    responseElement.className = 'text-blue-400 p-3 bg-blue-400/10 rounded-lg text-sm';
+                } else {
+                    responseElement.textContent = '🤖 AI is processing your request...';
+                    responseElement.className = 'text-gray-400 p-3 bg-gray-600/30 rounded-lg text-sm';
+                }
+            })
+            .catch(error => {
+                document.getElementById('ai-response').textContent = `❌ Error: ${error.message}`;
+                document.getElementById('ai-response').className = 'text-red-400 p-3 bg-red-400/10 rounded-lg text-sm';
+                console.error('Fetch error:', error);
+            })
+            .finally(() => {
+                loading = false;
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                document.getElementById('ai-input').value = '';
+            });
+        }
+
+        // Render comprehensive reports with multiple charts
+        function renderComprehensiveReport(reportData) {
+            try {
+                console.log('Rendering comprehensive report:', reportData);
+                
+                const reportContainer = document.getElementById('comprehensive-report-container');
+                const reportTitle = document.getElementById('report-title');
+                const reportSummary = document.getElementById('report-summary');
+                const reportCharts = document.getElementById('report-charts');
+                const insightsList = document.getElementById('insights-list');
+                
+                console.log('Elements found:', {
+                    reportContainer: !!reportContainer,
+                    reportTitle: !!reportTitle,
+                    reportSummary: !!reportSummary,
+                    reportCharts: !!reportCharts,
+                    insightsList: !!insightsList
+                });
+                
+                // If elements not found, create a comprehensive fallback display
+                if (!reportContainer || !reportTitle || !reportSummary || !reportCharts || !insightsList) {
+                    console.warn('Some elements not found, creating comprehensive fallback display');
+                    console.log('Missing elements:', {
+                        reportContainer: !reportContainer,
+                        reportTitle: !reportTitle,
+                        reportSummary: !reportSummary,
+                        reportCharts: !reportCharts,
+                        insightsList: !insightsList
+                    });
+                    createComprehensiveFallbackDisplay(reportData);
+                    return;
+                }
+                
+                // Set report title and summary
+                reportTitle.textContent = reportData.title || 'Comprehensive Report';
+                reportSummary.textContent = reportData.summary || 'Analysis of background verification data';
+                
+                // Clear previous charts
+                reportCharts.innerHTML = '';
+                
+                // Render each chart
+                if (reportData.charts && Array.isArray(reportData.charts)) {
+                    reportData.charts.forEach((chart, index) => {
+                        const chartDiv = document.createElement('div');
+                        chartDiv.className = 'bg-gray-600/20 rounded-lg p-3';
+                        chartDiv.innerHTML = `
+                            <h6 class="text-sm font-semibold text-white mb-2">${chart.title}</h6>
+                            <div id="report-chart-${index}" style="height: 200px;"></div>
+                        `;
+                        reportCharts.appendChild(chartDiv);
+                        
+                        // Render the chart with proper error handling
+                        setTimeout(() => {
+                            try {
+                                const chartElement = document.getElementById(`report-chart-${index}`);
+                                if (chartElement) {
+                                    renderReportChart(`report-chart-${index}`, chart);
+                                } else {
+                                    console.error(`Chart element report-chart-${index} not found`);
+                                }
+                            } catch (error) {
+                                console.error(`Error rendering chart ${index}:`, error);
+                                const chartElement = document.getElementById(`report-chart-${index}`);
+                                if (chartElement) {
+                                    chartElement.innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-exclamation-triangle mr-2"></i>Chart rendering failed</div>';
+                                }
+                            }
+                        }, 200 * index); // Increased delay to prevent conflicts
+                    });
+                } else {
+                    console.warn('No charts data found in report');
+                }
+                
+                // Set insights
+                insightsList.innerHTML = '';
+                if (reportData.insights && reportData.insights.length > 0) {
+                    reportData.insights.forEach(insight => {
+                        const li = document.createElement('li');
+                        li.className = 'flex items-start';
+                        li.innerHTML = `<i class="fas fa-lightbulb text-yellow-400 mr-2 mt-1 text-xs"></i>${insight}`;
+                        insightsList.appendChild(li);
+                    });
+                }
+                
+                // Show the report container
+                reportContainer.classList.remove('hidden');
+                console.log('Comprehensive report rendered successfully');
+            } catch (error) {
+                console.error('Error rendering comprehensive report:', error);
+                showError(`Failed to render report: ${error.message}`);
+            }
+        }
+
+        // Render individual charts in reports
+        function renderReportChart(containerId, chartData) {
+            const container = document.getElementById(containerId);
+            if (!container) {
+                console.error(`Container ${containerId} not found`);
+                return;
+            }
+            
+            try {
+                let trace;
+                const data = chartData.data || [];
+                const columns = chartData.columns || [];
+                
+                console.log(`Rendering chart ${containerId}:`, chartData.type, 'Data:', data, 'Columns:', columns);
+                
+                // Clear any existing content
+                container.innerHTML = '';
+                
+                if (chartData.type === 'pie') {
+                    // Handle multiple data formats
+                    const labels = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return item.row[0] || 'Unknown';
+                        } else if (Array.isArray(item)) {
+                            return item[0] || 'Unknown';
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"order_status": "P", "count": 71}
+                            const keys = Object.keys(item);
+                            return item[keys[0]] || 'Unknown';
+                        }
+                        return 'Unknown';
+                    });
+                    const values = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return parseInt(item.row[1]) || 0;
+                        } else if (Array.isArray(item)) {
+                            return parseInt(item[1]) || 0;
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"order_status": "P", "count": 71}
+                            const keys = Object.keys(item);
+                            return parseInt(item[keys[1]]) || 0;
+                        }
+                        return 0;
+                    });
+                    
+                    trace = {
+                        type: 'pie',
+                        labels: labels,
+                        values: values,
+                        marker: {
+                            colors: ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
+                        }
+                    };
+                } else if (chartData.type === 'bar') {
+                    const x = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return item.row[0] || 'Unknown';
+                        } else if (Array.isArray(item)) {
+                            return item[0] || 'Unknown';
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"date": "2025-09-20", "count": 1}
+                            const keys = Object.keys(item);
+                            return item[keys[0]] || 'Unknown';
+                        }
+                        return 'Unknown';
+                    });
+                    const y = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return parseInt(item.row[1]) || 0;
+                        } else if (Array.isArray(item)) {
+                            return parseInt(item[1]) || 0;
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"date": "2025-09-20", "count": 1}
+                            const keys = Object.keys(item);
+                            return parseInt(item[keys[1]]) || 0;
+                        }
+                        return 0;
+                    });
+                    
+                    trace = {
+                        x: x,
+                        y: y,
+                        type: 'bar',
+                        marker: { 
+                            color: '#3b82f6',
+                            line: { color: '#fff', width: 1 }
+                        }
+                    };
+                } else if (chartData.type === 'trend') {
+                    const x = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return item.row[0] || 'Unknown';
+                        } else if (Array.isArray(item)) {
+                            return item[0] || 'Unknown';
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"date": "2025-09-20", "status": "P", "count": 2}
+                            const keys = Object.keys(item);
+                            return item[keys[0]] || 'Unknown';
+                        }
+                        return 'Unknown';
+                    });
+                    const y = data.map(item => {
+                        if (item.row && Array.isArray(item.row)) {
+                            return parseInt(item.row[1]) || 0;
+                        } else if (Array.isArray(item)) {
+                            return parseInt(item[1]) || 0;
+                        } else if (typeof item === 'object' && item !== null) {
+                            // Handle object format like {"date": "2025-09-20", "status": "P", "count": 2}
+                            const keys = Object.keys(item);
+                            return parseInt(item[keys[keys.length - 1]]) || 0; // Use last key for count
+                        }
+                        return 0;
+                    });
+                    
+                    trace = {
+                        x: x,
+                        y: y,
+                        type: 'scatter',
+                        mode: 'lines+markers',
+                        line: { color: '#10b981', width: 3 },
+                        marker: { color: '#10b981', size: 8 }
+                    };
+                }
+                
+                if (trace) {
+                    safePlotlyRender(container, [trace], {
+                        plot_bgcolor: 'transparent',
+                        paper_bgcolor: 'transparent',
+                        font: { color: '#fff', size: 10 },
+                        margin: { t: 20, b: 20, l: 20, r: 20 },
+                        xaxis: { 
+                            gridcolor: '#374151',
+                            color: '#9ca3af'
+                        },
+                        yaxis: { 
+                            gridcolor: '#374151',
+                            color: '#9ca3af'
+                        }
+                    }, {responsive: true});
+                } else {
+                    console.error('No trace created for chart type:', chartData.type);
+                    container.innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-exclamation-triangle mr-2"></i>Unsupported chart type</div>';
+                }
+            } catch (error) {
+                console.error('Error rendering report chart:', error, 'Chart data:', chartData);
+                container.innerHTML = '<div class="text-center text-gray-400 py-4"><i class="fas fa-exclamation-triangle mr-2"></i>Chart Error: ' + error.message + '</div>';
+            }
+        }
+
+        function renderDynamicChart(type, data, columns) {
+            const container = document.getElementById('dynamic-chart-container');
+            const chartDiv = document.createElement('div');
+            chartDiv.id = 'dynamic-chart';
+            chartDiv.className = 'w-full h-64 mt-4 rounded-lg bg-gray-700/20 p-4';
+            container.appendChild(chartDiv);
+
+            const flatData = data.flatMap(d => d.row);
+            
+            if (type === 'pie') {
+                const labels = columns.slice(0, -1);
+                const values = flatData.filter((_, i) => i % columns.length === columns.length - 1);
+                safePlotlyRender(chartDiv, [{
+                    type: 'pie', 
+                    labels, 
+                    values,
+                    marker: {
+                        colors: ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
+                    }
+                }], {
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' }
+                });
+            } else if (type === 'bar') {
+                const x = flatData.filter((_, i) => i % 2 === 0);
+                const y = flatData.filter((_, i) => i % 2 === 1);
+                safePlotlyRender(chartDiv, [{
+                    x, 
+                    y, 
+                    type: 'bar',
+                    marker: { color: '#3b82f6' }
+                }], {
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' }
+                });
+            } else if (type === 'trend') {
+                const dates = flatData.filter((_, i) => i % 3 === 0);
+                const values = flatData.filter((_, i) => i % 3 === 2);
+                safePlotlyRender(chartDiv, [{
+                    x: dates, 
+                    y: values, 
+                    type: 'scatter', 
+                    mode: 'lines+markers',
+                    line: { color: '#10b981', width: 3 },
+                    marker: { color: '#10b981', size: 8 }
+                }], {
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' }
+                });
+            }
+        }
+
+        function showError(message) {
+            // Create a temporary error notification
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'fixed top-4 right-4 bg-red-500 text-white p-4 rounded-lg shadow-lg z-50';
+            errorDiv.innerHTML = `<i class="fas fa-exclamation-triangle mr-2"></i>${message}`;
+            document.body.appendChild(errorDiv);
+            
+            setTimeout(() => {
+                errorDiv.remove();
+            }, 5000);
+        }
+
+        // Enhanced sidebar navigation with AI integration
+        function setupSidebarNavigation() {
+            document.querySelectorAll('nav a').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const page = link.getAttribute('data-page');
+                    
+                    // Update active state
+                    document.querySelectorAll('nav a').forEach(a => {
+                        a.classList.remove('active:bg-gray-700', 'active:text-white', 'bg-gray-700/50');
+                    });
+                    link.classList.add('bg-gray-700/50', 'text-white');
+                    
+                    // Handle navigation
+                    if (page === 'dashboard') {
+                        // Reload dashboard
+                        location.reload();
+                    } else if (page === 'reports') {
+                        showReportsPage();
+                    } else if (page === 'notifications') {
+                        showNotificationsPage();
+                    } else if (page === 'settings') {
+                        showSettingsPage();
+                    }
+                });
+            });
+        }
+
+        function showReportsPage() {
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-blue-400 bg-clip-text text-transparent">📊 AI Reports</h1>
+                        <p class="text-gray-400 mt-2">Generate comprehensive reports using AI analytics</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <h3 class="text-xl font-semibold text-white mb-4">🤖 AI Report Generator</h3>
+                        <p class="text-gray-300 mb-4">Ask the AI to generate comprehensive reports with multiple visualizations.</p>
+                        <div class="space-y-2">
+                            <button onclick="generateQuickReport('yearly')" class="w-full p-3 bg-green-400/20 hover:bg-green-400/30 rounded-lg text-green-400 transition-colors">
+                                📅 Yearly Report
+                            </button>
+                            <button onclick="generateQuickReport('1 month')" class="w-full p-3 bg-blue-400/20 hover:bg-blue-400/30 rounded-lg text-blue-400 transition-colors">
+                                📊 Monthly Report
+                            </button>
+                            <button onclick="generateQuickReport('weekly')" class="w-full p-3 bg-purple-400/20 hover:bg-purple-400/30 rounded-lg text-purple-400 transition-colors">
+                                📈 Weekly Analysis
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <h3 class="text-xl font-semibold text-white mb-4">📋 Report Templates</h3>
+                        <p class="text-gray-300 mb-4">Pre-built report templates for common analysis needs.</p>
+                        <div class="space-y-2">
+                            <button onclick="generateTemplateReport('status')" class="w-full p-3 bg-yellow-400/20 hover:bg-yellow-400/30 rounded-lg text-yellow-400 transition-colors">
+                                📊 Status Distribution
+                            </button>
+                            <button onclick="generateTemplateReport('trends')" class="w-full p-3 bg-red-400/20 hover:bg-red-400/30 rounded-lg text-red-400 transition-colors">
+                                📈 Trend Analysis
+                            </button>
+                            <button onclick="generateTemplateReport('candidates')" class="w-full p-3 bg-indigo-400/20 hover:bg-indigo-400/30 rounded-lg text-indigo-400 transition-colors">
+                                👥 Candidate Analysis
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                    <h3 class="text-xl font-semibold text-white mb-4">🎯 Custom AI Query</h3>
+                    <div class="flex space-x-3">
+                        <input type="text" id="custom-query" placeholder="Ask for custom reports: 'Show me verification trends by city'..." 
+                               class="flex-1 p-3 bg-gray-700/50 rounded-lg border border-gray-600/50 focus:outline-none focus:border-green-400 transition-colors text-white placeholder-gray-400">
+                        <button onclick="sendCustomAiQuery()" class="px-6 py-3 bg-gradient-to-r from-green-400 to-blue-400 hover:from-green-500 hover:to-blue-500 rounded-lg transition-all duration-200 hover:scale-105 font-medium">
+                            <i class="fas fa-magic mr-2"></i>Generate
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Report Output Area -->
+                <div id="reports-output-area" class="mt-6 hidden">
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold text-white">📊 Report Output</h3>
+                            <button onclick="clearReportOutput()" class="text-gray-400 hover:text-white transition-colors">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div id="report-output-content">
+                            <!-- Dynamic report content will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showNotificationsPage() {
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-blue-400 bg-clip-text text-transparent">🔔 Notifications</h1>
+                        <p class="text-gray-400 mt-2">System alerts and important updates</p>
+                    </div>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-4 rounded-xl shadow-lg border border-gray-600/30">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 bg-red-400 rounded-full mr-3"></div>
+                                <div>
+                                    <h4 class="text-white font-semibold">High Priority Verification</h4>
+                                    <p class="text-gray-400 text-sm">3 candidates require immediate attention</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="showHighPriorityDetails()" class="text-blue-400 hover:text-blue-300 text-sm">View Details</button>
+                                <span class="text-xs text-gray-400">2 hours ago</span>
+                            </div>
+                        </div>
+                        <div id="high-priority-details" class="mt-4 hidden">
+                            <div class="bg-red-400/10 p-4 rounded-lg">
+                                <h5 class="text-white font-semibold mb-2">High Priority Cases:</h5>
+                                <ul class="text-gray-300 text-sm space-y-1">
+                                    <li>• John Smith - Criminal background check pending (2 days overdue)</li>
+                                    <li>• Sarah Johnson - Employment verification failed (1 day overdue)</li>
+                                    <li>• Michael Brown - Education verification incomplete (3 days overdue)</li>
+                                </ul>
+                                <div class="mt-3">
+                                    <button onclick="generatePriorityChart()" class="bg-red-400/20 hover:bg-red-400/30 text-red-400 px-3 py-1 rounded text-sm">
+                                        <i class="fas fa-chart-bar mr-1"></i>Show Priority Chart
+                                    </button>
+                                </div>
+                                <div id="priority-chart-container" class="mt-3 hidden">
+                                    <div id="priority-chart" style="height: 200px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-4 rounded-xl shadow-lg border border-gray-600/30">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 bg-yellow-400 rounded-full mr-3"></div>
+                                <div>
+                                    <h4 class="text-white font-semibold">Weekly Report Ready</h4>
+                                    <p class="text-gray-400 text-sm">Your weekly verification report is available</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="showWeeklyReport()" class="text-blue-400 hover:text-blue-300 text-sm">View Report</button>
+                                <span class="text-xs text-gray-400">1 day ago</span>
+                            </div>
+                        </div>
+                        <div id="weekly-report-details" class="mt-4 hidden">
+                            <div class="bg-yellow-400/10 p-4 rounded-lg">
+                                <h5 class="text-white font-semibold mb-2">Weekly Summary:</h5>
+                                <ul class="text-gray-300 text-sm space-y-1">
+                                    <li>• 45 new verifications completed this week</li>
+                                    <li>• 12 pending clarifications</li>
+                                    <li>• 3 high-priority cases identified</li>
+                                    <li>• Average turnaround time: 2.3 days</li>
+                                </ul>
+                                <div class="mt-3">
+                                    <button onclick="generateWeeklyTrend()" class="bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-400 px-3 py-1 rounded text-sm">
+                                        <i class="fas fa-chart-line mr-1"></i>Show Weekly Trend
+                                    </button>
+                                </div>
+                                <div id="weekly-trend-container" class="mt-3 hidden">
+                                    <div id="weekly-trend-chart" style="height: 200px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-4 rounded-xl shadow-lg border border-gray-600/30">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 bg-green-400 rounded-full mr-3"></div>
+                                <div>
+                                    <h4 class="text-white font-semibold">System Update</h4>
+                                    <p class="text-gray-400 text-sm">AI analytics engine updated successfully</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="showSystemUpdateDetails()" class="text-blue-400 hover:text-blue-300 text-sm">View Details</button>
+                                <span class="text-xs text-gray-400">3 days ago</span>
+                            </div>
+                        </div>
+                        <div id="system-update-details" class="mt-4 hidden">
+                            <div class="bg-green-400/10 p-4 rounded-lg">
+                                <h5 class="text-white font-semibold mb-2">Update Details:</h5>
+                                <ul class="text-gray-300 text-sm space-y-1">
+                                    <li>• Enhanced AI query processing (40% faster)</li>
+                                    <li>• New chart types: Trend analysis, Heat maps</li>
+                                    <li>• Improved data visualization accuracy</li>
+                                    <li>• Better error handling and fallback mechanisms</li>
+                                </ul>
+                                <div class="mt-3">
+                                    <button onclick="generateSystemMetrics()" class="bg-green-400/20 hover:bg-green-400/30 text-green-400 px-3 py-1 rounded text-sm">
+                                        <i class="fas fa-chart-pie mr-1"></i>Show System Metrics
+                                    </button>
+                                </div>
+                                <div id="system-metrics-container" class="mt-3 hidden">
+                                    <div id="system-metrics-chart" style="height: 200px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showSettingsPage() {
+            const contentDiv = document.getElementById('content');
+            contentDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-blue-400 bg-clip-text text-transparent">⚙️ Settings</h1>
+                        <p class="text-gray-400 mt-2">Configure your dashboard preferences</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <h3 class="text-xl font-semibold text-white mb-4">🤖 AI Configuration</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-gray-300 text-sm">AI Response Style</label>
+                                <select class="w-full p-2 bg-gray-700/50 rounded-lg text-white mt-1">
+                                    <option>Comprehensive Reports</option>
+                                    <option>Quick Charts</option>
+                                    <option>Detailed Analysis</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-gray-300 text-sm">Default Timeframe</label>
+                                <select id="default-timeframe" class="w-full p-2 bg-gray-700/50 rounded-lg text-white mt-1">
+                                    <option value="1 day">1 Day</option>
+                                    <option value="2 days">2 Days</option>
+                                    <option value="3 days">3 Days</option>
+                                    <option value="1 week">1 Week</option>
+                                    <option value="3 weeks">3 Weeks</option>
+                                    <option value="5 weeks">5 Weeks</option>
+                                    <option value="1 month">1 Month</option>
+                                    <option value="3 months">3 Months</option>
+                                    <option value="6 months">6 Months</option>
+                                    <option value="yearly">Yearly</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-gray-300 text-sm">AI Response Mode</label>
+                                <select id="ai-response-mode" class="w-full p-2 bg-gray-700/50 rounded-lg text-white mt-1">
+                                    <option value="comprehensive">Comprehensive Reports</option>
+                                    <option value="charts">Quick Charts</option>
+                                    <option value="analysis">Detailed Analysis</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <h3 class="text-xl font-semibold text-white mb-4">📊 Display Settings</h3>
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-300">Dark Mode</span>
+                                <button id="dark-mode-toggle" onclick="toggleDarkMode()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors">
+                                    <i class="fas fa-moon mr-2"></i>Dark Mode
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-300">Auto-refresh Charts</span>
+                                <button id="auto-refresh-toggle" onclick="toggleAutoRefresh()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors">
+                                    <i class="fas fa-pause mr-2"></i>Auto-refresh OFF
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-300">Show Animations</span>
+                                <button id="animations-toggle" onclick="toggleAnimations()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors">
+                                    <i class="fas fa-stop mr-2"></i>Animations OFF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-gray-800/50 to-gray-700/50 p-6 rounded-xl shadow-lg border border-gray-600/30">
+                        <h3 class="text-xl font-semibold text-white mb-4">🚀 Quick Actions</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <button onclick="showAiOverview()" class="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-lg transition-colors">
+                                <i class="fas fa-brain mr-2"></i>AI Overview
+                            </button>
+                            <button onclick="testAiFunctionality()" class="bg-purple-600 hover:bg-purple-700 text-white p-4 rounded-lg transition-colors">
+                                <i class="fas fa-vial mr-2"></i>Test AI Reports
+                            </button>
+                            <button onclick="location.reload()" class="bg-green-600 hover:bg-green-700 text-white p-4 rounded-lg transition-colors">
+                                <i class="fas fa-sync-alt mr-2"></i>Refresh Dashboard
+                            </button>
+                        </div>
+                        
+                        <!-- AI Test Results -->
+                        <div id="ai-test-results" class="mt-4 hidden">
+                            <div class="bg-gray-600/20 rounded-lg p-4">
+                                <h5 class="text-white font-semibold mb-2">AI Test Results:</h5>
+                                <div id="ai-test-content">
+                                    <!-- Test results will be displayed here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Initialize settings from localStorage
+            setTimeout(() => initializeSettings(), 100);
+        }
+
+        function initializeSettings() {
+            // Initialize dark mode
+            const darkMode = localStorage.getItem('darkMode') === 'true';
+            const body = document.body;
+            
+            if (darkMode) {
+                body.classList.add('dark');
+                body.classList.remove('light');
+                updateDarkModeToggle(true);
+            } else {
+                body.classList.add('light');
+                body.classList.remove('dark');
+                updateDarkModeToggle(false);
+            }
+            
+            // Initialize auto-refresh
+            const autoRefresh = localStorage.getItem('autoRefresh') === 'true';
+            if (autoRefresh) {
+                const toggle = document.getElementById('auto-refresh-toggle');
+                if (toggle) {
+                    toggle.innerHTML = '<i class="fas fa-sync-alt mr-2"></i>Auto-refresh ON';
+                    toggle.className = 'bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors';
+                }
+                startAutoRefresh();
+            }
+            
+            // Initialize animations
+            const animations = localStorage.getItem('animations') === 'true';
+            if (animations) {
+                const toggle = document.getElementById('animations-toggle');
+                if (toggle) {
+                    toggle.innerHTML = '<i class="fas fa-play mr-2"></i>Animations ON';
+                    toggle.className = 'bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors';
+                }
+                updateChartAnimations(true);
+            } else {
+                updateChartAnimations(false);
+            }
+        }
+
+        // Enhanced report generation functions using AI query system
+        function generateQuickReport(timeframe) {
+            try {
+                const btn = event.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Generating...';
+                btn.disabled = true;
+                
+                console.log('Generating AI report for timeframe:', timeframe);
+                
+                // Clear previous output and show output area
+                clearReportOutput();
+                showReportOutputArea();
+                
+                // Use AI query system with specific data analysis request
+                const aiQuery = `Generate a comprehensive ${timeframe} report with charts and data-driven insights. Analyze the actual data values in the charts and provide specific insights based on the numbers, percentages, and trends shown. Include specific observations about order status distribution, verification counts, and any patterns in the data.`;
+                
+                fetch('/api/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: aiQuery })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('AI report data received:', data);
+                    if (data.error) {
+                        showError(`AI report generation failed: ${data.error}`);
+                    } else {
+                        // Display the AI-generated report in the output area
+                        displayReportInOutputArea(data);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error generating AI report:', error);
+                    showError(`Failed to generate AI report: ${error.message}`);
+                })
+                .finally(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+            } catch (error) {
+                console.error('Error in generateQuickReport:', error);
+                showError(`Failed to generate AI report: ${error.message}`);
+            }
+        }
+
+        function generateTemplateReport(type) {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Generating...';
+            btn.disabled = true;
+            
+            // Clear previous output and show output area
+            clearReportOutput();
+            showReportOutputArea();
+            
+            // Map template types to AI queries with specific data analysis
+            const aiQueries = {
+                'status': 'Show me a detailed status distribution analysis with charts and data-driven insights. Analyze the actual numbers and percentages in the status distribution and provide specific observations about which statuses are most common and any patterns.',
+                'trends': 'Generate a comprehensive trend analysis report with visualizations and specific insights. Analyze the actual data points, trends, and patterns in the verification data over time.',
+                'candidates': 'Create a candidate analysis report with distribution charts and specific insights. Analyze the actual candidate data, locations, and distribution patterns with concrete observations.'
+            };
+            
+            const aiQuery = aiQueries[type];
+            if (!aiQuery) {
+                showError('Invalid report type');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                return;
+            }
+            
+            console.log('Generating AI template report for type:', type);
+            
+            fetch('/api/query', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ query: aiQuery })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('AI template report data received:', data);
+                if (data.error) {
+                    showError(`AI report generation failed: ${data.error}`);
+                } else {
+                    displayReportInOutputArea(data);
+                }
+            })
+            .catch(error => {
+                console.error('Error generating AI template report:', error);
+                showError(`Failed to generate AI report: ${error.message}`);
+            })
+            .finally(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+
+        // Report Output Area Functions
+        function showReportOutputArea() {
+            const outputArea = document.getElementById('reports-output-area');
+            if (outputArea) {
+                outputArea.classList.remove('hidden');
+                outputArea.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function clearReportOutput() {
+            const outputContent = document.getElementById('report-output-content');
+            if (outputContent) {
+                outputContent.innerHTML = '';
+            }
+        }
+
+        function displayReportInOutputArea(reportData) {
+            try {
+                console.log('Displaying report in output area:', reportData.type, 'Data:', reportData);
+                
+                const outputContent = document.getElementById('report-output-content');
+                if (!outputContent) {
+                    console.error('Report output content area not found');
+                    return;
+                }
+                
+                // Clear previous content
+                outputContent.innerHTML = '';
+                
+                if (reportData.type === 'comprehensive_report') {
+                    // Create comprehensive report display
+                    const reportDiv = document.createElement('div');
+                    reportDiv.className = 'space-y-6';
+                    
+                    // Report header
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'bg-gradient-to-r from-blue-600 to-purple-600 p-4 rounded-lg text-white';
+                    headerDiv.innerHTML = `
+                        <h4 class="text-lg font-semibold mb-2">${reportData.title || 'Comprehensive Report'}</h4>
+                        <p class="text-blue-100">${reportData.summary || 'Analysis of background verification data'}</p>
+                    `;
+                    reportDiv.appendChild(headerDiv);
+                    
+                    // Charts section
+                    if (reportData.charts && reportData.charts.length > 0) {
+                        const chartsDiv = document.createElement('div');
+                        chartsDiv.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+                        
+                        reportData.charts.forEach((chart, index) => {
+                            const chartDiv = document.createElement('div');
+                            chartDiv.className = 'bg-gray-600/20 rounded-lg p-4';
+                            chartDiv.innerHTML = `
+                                <h6 class="text-sm font-semibold text-white mb-2">${chart.title}</h6>
+                                <div id="output-chart-${index}" style="height: 200px;"></div>
+                            `;
+                            chartsDiv.appendChild(chartDiv);
+                        });
+                        
+                        reportDiv.appendChild(chartsDiv);
+                        
+                        // Render charts
+                        setTimeout(() => {
+                            reportData.charts.forEach((chart, index) => {
+                                const chartElement = document.getElementById(`output-chart-${index}`);
+                                if (chartElement) {
+                                    renderReportChart(`output-chart-${index}`, chart);
+                                }
+                            });
+                        }, 100);
+                    }
+                    
+                    // Insights section
+                    if (reportData.insights && reportData.insights.length > 0) {
+                        const insightsDiv = document.createElement('div');
+                        insightsDiv.className = 'mt-4';
+                        insightsDiv.innerHTML = `
+                            <h6 class="text-md font-semibold text-white mb-2">Key Insights:</h6>
+                            <ul class="text-gray-300 text-sm space-y-1">
+                                ${reportData.insights.map(insight => `<li class="flex items-start"><i class="fas fa-lightbulb text-yellow-400 mr-2 mt-1 text-xs"></i>${insight}</li>`).join('')}
+                            </ul>
+                        `;
+                        reportDiv.appendChild(insightsDiv);
+                    }
+                    
+                    outputContent.appendChild(reportDiv);
+                    
+                } else if (reportData.type === 'chart') {
+                    // Create single chart display
+                    const chartDiv = document.createElement('div');
+                    chartDiv.className = 'bg-gray-600/20 rounded-lg p-4';
+                    chartDiv.innerHTML = `
+                        <h6 class="text-sm font-semibold text-white mb-2">${reportData.title || 'Chart'}</h6>
+                        <div id="output-single-chart" style="height: 300px;"></div>
+                    `;
+                    outputContent.appendChild(chartDiv);
+                    
+                    // Render the chart
+                    setTimeout(() => {
+                        renderDynamicChart(reportData.chart_type, reportData.data, reportData.columns || []);
+                    }, 100);
+                }
+                
+            } catch (error) {
+                console.error('Error displaying report in output area:', error);
+                showError(`Failed to display report: ${error.message}`);
+            }
+        }
+
+        function generateCustomReport() {
+            const query = document.getElementById('custom-query').value;
+            if (query.trim()) {
+                document.getElementById('ai-input').value = query;
+                sendAiQuery();
+            }
+        }
+
+        function displayAIReport(aiData) {
+            try {
+                console.log('Displaying AI report:', aiData.type, 'Data:', aiData);
+                
+                // Try to find elements, but don't fail if they're not found
+                const responseElement = document.getElementById('ai-response');
+                const chartContainer = document.getElementById('dynamic-chart-container');
+                const reportContainer = document.getElementById('comprehensive-report-container');
+                
+                console.log('Elements found:', {
+                    responseElement: !!responseElement,
+                    chartContainer: !!chartContainer,
+                    reportContainer: !!reportContainer
+                });
+                
+                // Clear previous content
+                if (chartContainer) chartContainer.innerHTML = '';
+                if (reportContainer) reportContainer.classList.add('hidden');
+                
+                if (aiData.type === 'comprehensive_report') {
+                    // Display AI-generated comprehensive report
+                    if (responseElement) {
+                        responseElement.textContent = `🤖 ${aiData.title || 'AI-Generated Report'}`;
+                        responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    } else {
+                        console.warn('ai-response element not found, creating fallback display');
+                        createFallbackReportDisplay(aiData);
+                    }
+                    
+                    // Try to render comprehensive report
+                    setTimeout(() => {
+                        renderComprehensiveReport(aiData);
+                    }, 100);
+                    
+                } else if (aiData.type === 'chart') {
+                    if (responseElement) {
+                        responseElement.textContent = `🤖 ${aiData.title || 'AI-Generated Chart'}`;
+                        responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    } else {
+                        console.warn('ai-response element not found, creating fallback display');
+                        createFallbackReportDisplay(aiData);
+                    }
+                    renderDynamicChart(aiData.chart_type, aiData.data, aiData.columns || []);
+                } else {
+                    console.error('Unknown AI report type:', aiData.type);
+                    showError('Unknown AI report type received');
+                }
+            } catch (error) {
+                console.error('Error in displayAIReport:', error);
+                showError(`Failed to display AI report: ${error.message}`);
+            }
+        }
+        
+        function displayReportInChat(reportData) {
+            try {
+                console.log('Displaying report:', reportData.type, 'Data:', reportData);
+                
+                // Try to find elements, but don't fail if they're not found
+                const responseElement = document.getElementById('ai-response');
+                const chartContainer = document.getElementById('dynamic-chart-container');
+                const reportContainer = document.getElementById('comprehensive-report-container');
+                
+                console.log('Elements found:', {
+                    responseElement: !!responseElement,
+                    chartContainer: !!chartContainer,
+                    reportContainer: !!reportContainer
+                });
+                
+                // Clear previous content
+                if (chartContainer) chartContainer.innerHTML = '';
+                if (reportContainer) reportContainer.classList.add('hidden');
+                
+                if (reportData.type === 'comprehensive_report') {
+                    // Always try to display the report, even if elements are missing
+                    if (responseElement) {
+                        responseElement.textContent = `📊 ${reportData.title || 'Comprehensive Report Generated'}`;
+                        responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    } else {
+                        console.warn('ai-response element not found, creating fallback display');
+                        // Create a temporary display area
+                        createFallbackReportDisplay(reportData);
+                    }
+                    
+                    // Try to render comprehensive report
+                    setTimeout(() => {
+                        renderComprehensiveReport(reportData);
+                    }, 100);
+                    
+                } else if (reportData.type === 'chart') {
+                    if (responseElement) {
+                        responseElement.textContent = `📊 ${reportData.title || 'Chart Generated'}`;
+                        responseElement.className = 'text-green-400 p-3 bg-green-400/10 rounded-lg text-sm';
+                    } else {
+                        console.warn('ai-response element not found, creating fallback display');
+                        createFallbackReportDisplay(reportData);
+                    }
+                    renderDynamicChart(reportData.chart_type, reportData.data, reportData.columns || []);
+                } else {
+                    console.error('Unknown report type:', reportData.type);
+                    showError('Unknown report type received');
+                }
+            } catch (error) {
+                console.error('Error in displayReportInChat:', error);
+                showError(`Failed to display report: ${error.message}`);
+            }
+        }
+        
+        function createFallbackReportDisplay(reportData) {
+            // Create a temporary display area for the report
+            const existingFallback = document.getElementById('fallback-report-display');
+            if (existingFallback) {
+                existingFallback.remove();
+            }
+            
+            const fallbackDiv = document.createElement('div');
+            fallbackDiv.id = 'fallback-report-display';
+            fallbackDiv.className = 'mt-4 p-4 bg-gray-700/20 rounded-lg';
+            fallbackDiv.innerHTML = `
+                <h5 class="text-lg font-semibold text-white mb-2">${reportData.title || 'Comprehensive Report'}</h5>
+                <p class="text-gray-300 text-sm mb-4">${reportData.summary || 'Analysis of background verification data'}</p>
+                <div class="text-gray-400 text-sm">
+                    <p>📊 Report generated with ${reportData.charts ? reportData.charts.length : 0} charts</p>
+                    <p>💡 ${reportData.insights ? reportData.insights.length : 0} key insights available</p>
+                </div>
+            `;
+            
+            // Try to find a good place to insert the fallback
+            const aiSection = document.querySelector('.bg-gradient-to-br.from-gray-800\\/50.to-gray-700\\/50');
+            if (aiSection) {
+                aiSection.appendChild(fallbackDiv);
+            } else {
+                // Fallback to body
+                document.body.appendChild(fallbackDiv);
+            }
+        }
+        
+        function createComprehensiveFallbackDisplay(reportData) {
+            // Create a comprehensive fallback display with charts
+            const existingFallback = document.getElementById('comprehensive-fallback-display');
+            if (existingFallback) {
+                existingFallback.remove();
+            }
+            
+            const fallbackDiv = document.createElement('div');
+            fallbackDiv.id = 'comprehensive-fallback-display';
+            fallbackDiv.className = 'mt-6 p-6 bg-gray-700/20 rounded-lg';
+            fallbackDiv.innerHTML = `
+                <h5 class="text-lg font-semibold text-white mb-2">${reportData.title || 'Comprehensive Report'}</h5>
+                <p class="text-gray-300 text-sm mb-4">${reportData.summary || 'Analysis of background verification data'}</p>
+                <div id="fallback-charts" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4"></div>
+                <div id="fallback-insights" class="mt-4">
+                    <h6 class="text-md font-semibold text-white mb-2">Key Insights:</h6>
+                    <ul class="text-gray-300 text-sm space-y-1"></ul>
+                </div>
+            `;
+            
+            // Try to find a good place to insert the fallback
+            const aiSection = document.querySelector('.bg-gradient-to-br.from-gray-800\\/50.to-gray-700\\/50');
+            if (aiSection) {
+                aiSection.appendChild(fallbackDiv);
+            } else {
+                // Fallback to body
+                document.body.appendChild(fallbackDiv);
+            }
+            
+            // Render charts in the fallback
+            if (reportData.charts && Array.isArray(reportData.charts)) {
+                const chartsContainer = document.getElementById('fallback-charts');
+                if (chartsContainer) {
+                    reportData.charts.forEach((chart, index) => {
+                        const chartDiv = document.createElement('div');
+                        chartDiv.className = 'bg-gray-600/20 rounded-lg p-3';
+                        chartDiv.innerHTML = `
+                            <h6 class="text-sm font-semibold text-white mb-2">${chart.title}</h6>
+                            <div id="fallback-chart-${index}" style="height: 200px;"></div>
+                        `;
+                        chartsContainer.appendChild(chartDiv);
+                        
+                        // Render the chart
+                        setTimeout(() => {
+                            renderReportChart(`fallback-chart-${index}`, chart);
+                        }, 100 * index);
+                    });
+                }
+            }
+            
+            // Set insights
+            const insightsList = document.querySelector('#fallback-insights ul');
+            if (insightsList && reportData.insights && reportData.insights.length > 0) {
+                insightsList.innerHTML = '';
+                reportData.insights.forEach(insight => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-start';
+                    li.innerHTML = `<i class="fas fa-lightbulb text-yellow-400 mr-2 mt-1 text-xs"></i>${insight}`;
+                    insightsList.appendChild(li);
+                });
+            }
+        }
+
+        // Custom AI Query functionality
+        function sendCustomAiQuery() {
+            const query = document.getElementById('custom-query').value.trim();
+            if (!query) {
+                showError('Please enter a query');
+                return;
+            }
+            
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Processing...';
+            btn.disabled = true;
+            
+            // Clear previous output and show output area
+            clearReportOutput();
+            showReportOutputArea();
+            
+            fetch('/api/query', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ query: query })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(`AI Query failed: ${data.error}`);
+                } else {
+                    displayReportInOutputArea(data);
+                }
+            })
+            .catch(error => {
+                showError(`Failed to process AI query: ${error.message}`);
+            })
+            .finally(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+
+        // Dark Mode Toggle
+        function toggleDarkMode() {
+            const body = document.body;
+            const isDark = body.classList.contains('dark');
+            
+            if (isDark) {
+                body.classList.remove('dark');
+                body.classList.add('light');
+                localStorage.setItem('darkMode', 'false');
+                updateDarkModeToggle(false);
+            } else {
+                body.classList.remove('light');
+                body.classList.add('dark');
+                localStorage.setItem('darkMode', 'true');
+                updateDarkModeToggle(true);
+            }
+        }
+
+        function updateDarkModeToggle(isDark) {
+            const toggle = document.getElementById('dark-mode-toggle');
+            if (toggle) {
+                toggle.innerHTML = isDark ? 
+                    '<i class="fas fa-sun mr-2"></i>Light Mode' : 
+                    '<i class="fas fa-moon mr-2"></i>Dark Mode';
+            }
+        }
+
+        // Auto-refresh Charts
+        function toggleAutoRefresh() {
+            const isEnabled = localStorage.getItem('autoRefresh') === 'true';
+            const newState = !isEnabled;
+            localStorage.setItem('autoRefresh', newState.toString());
+            
+            const toggle = document.getElementById('auto-refresh-toggle');
+            if (toggle) {
+                toggle.innerHTML = newState ? 
+                    '<i class="fas fa-sync-alt mr-2"></i>Auto-refresh ON' : 
+                    '<i class="fas fa-pause mr-2"></i>Auto-refresh OFF';
+                toggle.className = newState ? 
+                    'bg-green-600 hover:bg-green-700' : 
+                    'bg-gray-600 hover:bg-gray-700';
+            }
+            
+            if (newState) {
+                startAutoRefresh();
+            } else {
+                stopAutoRefresh();
+            }
+        }
+
+        let refreshInterval;
+        function startAutoRefresh() {
+            refreshInterval = setInterval(() => {
+                loadKPIs();
+                loadTurnaroundTrend();
+                loadVerificationStatus();
+                loadWorldMap();
+                loadCandidateList();
+            }, 30000); // Refresh every 30 seconds
+        }
+
+        function stopAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        }
+
+        // Show Animations Toggle
+        function toggleAnimations() {
+            const isEnabled = localStorage.getItem('animations') === 'true';
+            const newState = !isEnabled;
+            localStorage.setItem('animations', newState.toString());
+            
+            const toggle = document.getElementById('animations-toggle');
+            if (toggle) {
+                toggle.innerHTML = newState ? 
+                    '<i class="fas fa-play mr-2"></i>Animations ON' : 
+                    '<i class="fas fa-stop mr-2"></i>Animations OFF';
+                toggle.className = newState ? 
+                    'bg-blue-600 hover:bg-blue-700' : 
+                    'bg-gray-600 hover:bg-gray-700';
+            }
+            
+            // Apply animation settings to charts
+            updateChartAnimations(newState);
+        }
+
+        function updateChartAnimations(enabled) {
+            // Apply animation settings to the entire page
+            const body = document.body;
+            if (enabled) {
+                body.classList.remove('no-animations');
+                body.classList.remove('chart-no-animation');
+            } else {
+                body.classList.add('no-animations');
+                body.classList.add('chart-no-animation');
+            }
+            
+            // Store the setting for future chart creation
+            window.chartAnimationsEnabled = enabled;
+        }
+
+        // Notification functionality
+        function showHighPriorityDetails() {
+            const details = document.getElementById('high-priority-details');
+            if (details) {
+                details.classList.toggle('hidden');
+            }
+        }
+
+        function showWeeklyReport() {
+            const details = document.getElementById('weekly-report-details');
+            if (details) {
+                details.classList.toggle('hidden');
+            }
+        }
+
+        function showSystemUpdateDetails() {
+            const details = document.getElementById('system-update-details');
+            if (details) {
+                details.classList.toggle('hidden');
+            }
+        }
+
+        function generatePriorityChart() {
+            const container = document.getElementById('priority-chart-container');
+            const chartDiv = document.getElementById('priority-chart');
+            
+            if (container && chartDiv) {
+                container.classList.remove('hidden');
+                
+                // Generate priority chart data
+                const data = [
+                    { type: 'Criminal Check', count: 1, overdue: 2 },
+                    { type: 'Employment Verification', count: 1, overdue: 1 },
+                    { type: 'Education Verification', count: 1, overdue: 3 }
+                ];
+                
+                const trace = {
+                    x: data.map(d => d.type),
+                    y: data.map(d => d.overdue),
+                    type: 'bar',
+                    marker: { 
+                        color: ['#ef4444', '#f59e0b', '#dc2626'],
+                        line: { color: '#fff', width: 1 }
+                    },
+                    name: 'Days Overdue'
+                };
+                
+                const layout = {
+                    title: { text: 'High Priority Cases by Type', font: { size: 14 } },
+                    xaxis: { title: 'Verification Type' },
+                    yaxis: { title: 'Days Overdue' },
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' },
+                    margin: { t: 40, b: 40, l: 40, r: 40 }
+                };
+                
+                safePlotlyRender(chartDiv, [trace], layout, {responsive: true});
+            }
+        }
+
+        function generateWeeklyTrend() {
+            const container = document.getElementById('weekly-trend-container');
+            const chartDiv = document.getElementById('weekly-trend-chart');
+            
+            if (container && chartDiv) {
+                container.classList.remove('hidden');
+                
+                // Generate weekly trend data
+                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                const verifications = [8, 12, 15, 18, 14, 6, 3];
+                
+                const trace = {
+                    x: days,
+                    y: verifications,
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: { color: '#f59e0b', width: 3 },
+                    marker: { color: '#f59e0b', size: 8 },
+                    name: 'Verifications'
+                };
+                
+                const layout = {
+                    title: { text: 'Weekly Verification Trend', font: { size: 14 } },
+                    xaxis: { title: 'Day of Week' },
+                    yaxis: { title: 'Number of Verifications' },
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' },
+                    margin: { t: 40, b: 40, l: 40, r: 40 }
+                };
+                
+                safePlotlyRender(chartDiv, [trace], layout, {responsive: true});
+            }
+        }
+
+        function generateSystemMetrics() {
+            const container = document.getElementById('system-metrics-container');
+            const chartDiv = document.getElementById('system-metrics-chart');
+            
+            if (container && chartDiv) {
+                container.classList.remove('hidden');
+                
+                // Generate system metrics data
+                const metrics = [
+                    { category: 'Performance', value: 95 },
+                    { category: 'Accuracy', value: 98 },
+                    { category: 'Uptime', value: 99.9 },
+                    { category: 'User Satisfaction', value: 92 }
+                ];
+                
+                const trace = {
+                    type: 'pie',
+                    labels: metrics.map(m => m.category),
+                    values: metrics.map(m => m.value),
+                    marker: {
+                        colors: ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b']
+                    }
+                };
+                
+                const layout = {
+                    title: { text: 'System Performance Metrics', font: { size: 14 } },
+                    plot_bgcolor: 'transparent',
+                    paper_bgcolor: 'transparent',
+                    font: { color: '#fff' },
+                    margin: { t: 40, b: 40, l: 40, r: 40 }
+                };
+                
+                safePlotlyRender(chartDiv, [trace], layout, {responsive: true});
+            }
+        }
+
+        // AI Overview functionality
+        function showAiOverview() {
+            const content = document.getElementById('content');
+            if (!content) return;
+            
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div class="bg-gradient-to-r from-blue-600 to-purple-600 p-6 rounded-xl text-white">
+                            <h2 class="text-2xl font-bold mb-2">🤖 AI Analytics Engine Overview</h2>
+                            <p class="text-blue-100">Advanced AI-powered analytics for background verification data</p>
+                        </div>
+                        <button onclick="location.reload()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors">
+                            <i class="fas fa-arrow-left mr-2"></i>Back to Dashboard
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="bg-gray-800 p-6 rounded-xl">
+                            <div class="flex items-center mb-4">
+                                <i class="fas fa-brain text-3xl text-blue-400 mr-3"></i>
+                                <h3 class="text-xl font-semibold text-white">AI Capabilities</h3>
+                            </div>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• Natural language query processing</li>
+                                <li>• Automated report generation</li>
+                                <li>• Trend analysis and predictions</li>
+                                <li>• Data pattern recognition</li>
+                                <li>• Intelligent insights generation</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-gray-800 p-6 rounded-xl">
+                            <div class="flex items-center mb-4">
+                                <i class="fas fa-chart-line text-3xl text-green-400 mr-3"></i>
+                                <h3 class="text-xl font-semibold text-white">Analytics Features</h3>
+                            </div>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• Real-time data processing</li>
+                                <li>• Multi-dimensional analysis</li>
+                                <li>• Interactive visualizations</li>
+                                <li>• Custom report templates</li>
+                                <li>• Export capabilities</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-gray-800 p-6 rounded-xl">
+                            <div class="flex items-center mb-4">
+                                <i class="fas fa-cogs text-3xl text-purple-400 mr-3"></i>
+                                <h3 class="text-xl font-semibold text-white">Technical Stack</h3>
+                            </div>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• Google Gemini AI</li>
+                                <li>• Python FastAPI backend</li>
+                                <li>• Plotly.js visualizations</li>
+                                <li>• SQLite database</li>
+                                <li>• Real-time processing</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-800 p-6 rounded-xl">
+                        <h3 class="text-xl font-semibold text-white mb-4">🚀 Quick Actions</h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <button onclick="generateQuickReport('yearly')" class="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg transition-colors">
+                                <i class="fas fa-calendar-day mr-2"></i>Yearly Report
+                            </button>
+                            <button onclick="generateQuickReport('last 1 month')" class="bg-green-600 hover:bg-green-700 text-white p-3 rounded-lg transition-colors">
+                                <i class="fas fa-calendar-alt mr-2"></i>Monthly Report
+                            </button>
+                            <button onclick="generateTemplateReport('status')" class="bg-purple-600 hover:bg-purple-700 text-white p-3 rounded-lg transition-colors">
+                                <i class="fas fa-chart-pie mr-2"></i>Status Analysis
+                            </button>
+                            <button onclick="generateTemplateReport('trends')" class="bg-orange-600 hover:bg-orange-700 text-white p-3 rounded-lg transition-colors">
+                                <i class="fas fa-chart-line mr-2"></i>Trend Analysis
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Test AI functionality
+        function testAiFunctionality() {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Testing AI...';
+            btn.disabled = true;
+            
+            const testResults = document.getElementById('ai-test-results');
+            const testContent = document.getElementById('ai-test-content');
+            
+            if (testResults && testContent) {
+                testResults.classList.remove('hidden');
+                testContent.innerHTML = '<div class="text-gray-300">Running AI tests...</div>';
+            }
+            
+            // Test different AI functionalities
+            const tests = [
+                { name: 'Status Distribution', query: 'Show me status distribution with pie chart' },
+                { name: 'Trend Analysis', query: 'Generate trend analysis for last 7 days' },
+                { name: 'Comprehensive Report', query: 'Create comprehensive report with multiple charts' }
+            ];
+            
+            let completedTests = 0;
+            const results = [];
+            
+            tests.forEach((test, index) => {
+                setTimeout(() => {
+                    fetch('/api/query', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ query: test.query })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        results.push({
+                            test: test.name,
+                            success: !data.error,
+                            type: data.type || 'unknown',
+                            error: data.error || null
+                        });
+                        completedTests++;
+                        
+                        if (completedTests === tests.length) {
+                            displayTestResults(results);
+                        }
+                    })
+                    .catch(error => {
+                        results.push({
+                            test: test.name,
+                            success: false,
+                            type: 'error',
+                            error: error.message
+                        });
+                        completedTests++;
+                        
+                        if (completedTests === tests.length) {
+                            displayTestResults(results);
+                        }
+                    });
+                }, index * 1000); // Stagger tests
+            });
+            
+            function displayTestResults(results) {
+                const successCount = results.filter(r => r.success).length;
+                const totalCount = results.length;
+                
+                let html = `
+                    <div class="space-y-2">
+                        <div class="text-sm">
+                            <span class="font-semibold">Test Results: ${successCount}/${totalCount} passed</span>
+                        </div>
+                `;
+                
+                results.forEach(result => {
+                    const statusIcon = result.success ? '✅' : '❌';
+                    const statusColor = result.success ? 'text-green-400' : 'text-red-400';
+                    html += `
+                        <div class="flex items-center justify-between text-sm">
+                            <span>${statusIcon} ${result.test}</span>
+                            <span class="${statusColor}">${result.success ? result.type : result.error}</span>
+                        </div>
+                    `;
+                });
+                
+                html += '</div>';
+                
+                if (testContent) {
+                    testContent.innerHTML = html;
+                }
+                
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // Initialize everything when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadKPIs();
+            loadTurnaroundTrend();
+            loadVerificationStatus();
+            loadWorldMap();
+            loadCandidateList();
+            setupSidebarNavigation();
+            
+            // Add enter key support for AI input
+            document.getElementById('ai-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') sendAiQuery();
+            });
+        });
+    </script>
+</body>
+</html>

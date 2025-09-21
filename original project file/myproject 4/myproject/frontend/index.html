@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gemini Reports</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Gemini Interactive Reports</h1>
+
+        <input type="text" id="question" placeholder="Ask AI or report request">
+        <button onclick="askAI()">Ask</button>
+
+        <div id="chart"></div>
+    </div>
+
+    <script>
+        async function askAI() {
+            const question = document.getElementById("question").value;
+            const response = await fetch("http://127.0.0.1:8000/query", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question})
+            });
+            const data = await response.json();
+
+            if(data.chart){
+                const chartData = JSON.parse(atob(data.chart));
+                Plotly.newPlot('chart', chartData.data, chartData.layout);
+            } else {
+                alert(data.answer || "No response");
+            }
+        }
+    </script>
+</body>
+</html>

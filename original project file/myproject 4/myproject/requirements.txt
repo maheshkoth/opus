@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+pandas
+openpyxl
+sqlalchemy
+plotly
+python-multipart
+google-generativeai
+matplotlib
+seaborn
+numpy
+scikit-learn
